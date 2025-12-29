@@ -1367,8 +1367,8 @@ STEP 1 제목 생성: "전기차 보험 5개 상품 가입해보니 숨겨진 �
             document.body.removeChild(a);
             URL.revokeObjectURL(url);
             
-            // localStorage에도 저장
-            localStorage.setItem('gemini_api_key', apiKey);
+            // localStorage에 저장하지 않음 (보안상 이유)
+            // localStorage.setItem('gemini_api_key', apiKey);
             
             log('✅ API 키가 config.json 파일로 저장되었습니다', 'success');
             showStatus('✅ config.json 파일이 다운로드되었습니다!', 'success');
@@ -1391,7 +1391,8 @@ STEP 1 제목 생성: "전기차 보험 5개 상품 가입해보니 숨겨진 �
                 
                 if (config.gemini_api_key) {
                     apiKeyInput.value = config.gemini_api_key;
-                    localStorage.setItem('gemini_api_key', config.gemini_api_key);
+                    // localStorage에 저장하지 않음 (보안상 이유)
+                    // localStorage.setItem('gemini_api_key', config.gemini_api_key);
                     
                     log('✅ config.json 파일에서 API 키를 불러왔습니다', 'success');
                     showStatus('✅ API 키가 자동으로 입력되었습니다!', 'success');
@@ -1410,11 +1411,12 @@ STEP 1 제목 생성: "전기차 보험 5개 상품 가입해보니 숨겨진 �
         
         // 페이지 로드 시 localStorage에서 API 키 & 저장 경로 자동 로드
         function autoLoadApiKey() {
-            const savedApiKey = localStorage.getItem('gemini_api_key');
-            if (savedApiKey) {
-                apiKeyInput.value = savedApiKey;
-                log('✅ 저장된 API 키를 자동으로 불러왔습니다', 'success');
-            }
+            // API 키 자동 로드 비활성화 (보안상 이유로 제거)
+            // const savedApiKey = localStorage.getItem('gemini_api_key');
+            // if (savedApiKey) {
+            //     apiKeyInput.value = savedApiKey;
+            //     log('✅ 저장된 API 키를 자동으로 불러왔습니다', 'success');
+            // }
             
             // 폴더는 File System Access API로 선택하므로 경로 저장 불필요
         }
@@ -2498,8 +2500,10 @@ ${HARDCODED_PROMPT}
         log('💡 CORS 오류가 발생하면 브라우저 확장 프로그램을 사용하세요', 'info');
         log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━', 'info');
         
-        // 페이지 로드 시 저장된 API 키 자동 로드
-        autoLoadApiKey();
+        // 페이지 로드 시 저장된 API 키 제거 (보안상 이유)
+        localStorage.removeItem('gemini_api_key');
+        apiKeyInput.value = '';
+        log('🔒 보안: 저장된 API 키를 초기화했습니다. 본인의 API 키를 입력해주세요.', 'info');
         
         // 페이지 로드 시 자동으로 크롤링 시작
         setTimeout(() => {
