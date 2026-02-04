@@ -1367,8 +1367,8 @@ STEP 1 제목 생성: "전기차 보험 5개 상품 가입해보니 숨겨진 �
             document.body.removeChild(a);
             URL.revokeObjectURL(url);
             
-            // localStorage에 저장하지 않음 (보안상 이유)
-            // localStorage.setItem('gemini_api_key', apiKey);
+            // localStorage에도 저장
+            localStorage.setItem('gemini_api_key', apiKey);
             
             log('✅ API 키가 config.json 파일로 저장되었습니다', 'success');
             showStatus('✅ config.json 파일이 다운로드되었습니다!', 'success');
@@ -1391,8 +1391,7 @@ STEP 1 제목 생성: "전기차 보험 5개 상품 가입해보니 숨겨진 �
                 
                 if (config.gemini_api_key) {
                     apiKeyInput.value = config.gemini_api_key;
-                    // localStorage에 저장하지 않음 (보안상 이유)
-                    // localStorage.setItem('gemini_api_key', config.gemini_api_key);
+                    localStorage.setItem('gemini_api_key', config.gemini_api_key);
                     
                     log('✅ config.json 파일에서 API 키를 불러왔습니다', 'success');
                     showStatus('✅ API 키가 자동으로 입력되었습니다!', 'success');
@@ -1411,12 +1410,11 @@ STEP 1 제목 생성: "전기차 보험 5개 상품 가입해보니 숨겨진 �
         
         // 페이지 로드 시 localStorage에서 API 키 & 저장 경로 자동 로드
         function autoLoadApiKey() {
-            // API 키 자동 로드 비활성화 (보안상 이유로 제거)
-            // const savedApiKey = localStorage.getItem('gemini_api_key');
-            // if (savedApiKey) {
-            //     apiKeyInput.value = savedApiKey;
-            //     log('✅ 저장된 API 키를 자동으로 불러왔습니다', 'success');
-            // }
+            const savedApiKey = localStorage.getItem('gemini_api_key');
+            if (savedApiKey) {
+                apiKeyInput.value = savedApiKey;
+                log('✅ 저장된 API 키를 자동으로 불러왔습니다', 'success');
+            }
             
             // 폴더는 File System Access API로 선택하므로 경로 저장 불필요
         }
@@ -1942,7 +1940,7 @@ ${HARDCODED_PROMPT}
 `;
                         
                         // Gemini API 직접 호출
-                        const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp:generateContent?key=${apiKey}`;
+                        const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
                         
                         const geminiResponse = await fetch(geminiUrl, {
                             method: 'POST',
@@ -2171,88 +2169,87 @@ ${HARDCODED_PROMPT}
                                String(today.getMonth() + 1).padStart(2, '0') + 
                                String(today.getDate()).padStart(2, '0');
                 
-                // 연예 뉴스 URL
-                const url = `https://news.nate.com/rank/interest?sc=ent&p=day&date=${dateStr}`;
+                // 연예 뉴스 URL (기존 순위 뉴스)
+                const rankUrl = `https://news.nate.com/rank/interest?sc=ent&p=day&date=${dateStr}`;
                 
-                log(`📡 네이트 뉴스 크롤링 시도: ${url}`, 'info');
+                // 카드 뉴스 URL (view.nate.com/enter/)
+                const cardUrl = `https://m.view.nate.com/enter/`;
                 
-                // CORS 프록시 사용 (여러 옵션 시도)
-                const corsProxies = [
-                    'https://api.allorigins.win/raw?url=',
-                    'https://corsproxy.io/?',
-                    'https://api.codetabs.com/v1/proxy?quest=',
-                    'https://cors-anywhere.herokuapp.com/',
-                    '' // 직접 시도 (마지막)
-                ];
-                
-                let response = null;
-                let html = null;
-                let lastError = null;
-                
-                for (const proxy of corsProxies) {
-                    try {
-                        const proxyUrl = proxy ? (proxy + encodeURIComponent(url)) : url;
-                        log(`🔄 프록시 시도: ${proxy || '직접 접근'}`, 'info');
-                        
-                        response = await fetch(proxyUrl, {
-                            method: 'GET',
-                            headers: {
-                                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-                                'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-                                'Accept-Language': 'ko-KR,ko;q=0.9',
-                                'Referer': 'https://news.nate.com/'
-                            },
-                            mode: 'cors'
-                        });
-                        
-                        if (response.ok) {
-                            // ArrayBuffer로 받아서 EUC-KR 인코딩 처리
-                            const arrayBuffer = await response.arrayBuffer();
+                // HTML 크롤링 함수
+                async function fetchHtml(url, referer = 'https://news.nate.com/') {
+                    const corsProxies = [
+                        'https://api.allorigins.win/raw?url=',
+                        'https://corsproxy.io/?',
+                        'https://api.codetabs.com/v1/proxy?quest=',
+                        'https://cors-anywhere.herokuapp.com/',
+                        '' // 직접 시도 (마지막)
+                    ];
+                    
+                    let html = null;
+                    let lastError = null;
+                    
+                    for (const proxy of corsProxies) {
+                        try {
+                            const proxyUrl = proxy ? (proxy + encodeURIComponent(url)) : url;
+                            log(`🔄 프록시 시도: ${proxy || '직접 접근'}`, 'info');
                             
-                            // EUC-KR 디코딩 시도
-                            try {
-                                const decoder = new TextDecoder('euc-kr');
-                                html = decoder.decode(arrayBuffer);
-                                log(`✅ 프록시 성공: ${proxy || '직접 접근'} (EUC-KR 디코딩)`, 'success');
-                            } catch (e) {
-                                // UTF-8로 시도
+                            const response = await fetch(proxyUrl, {
+                                method: 'GET',
+                                headers: {
+                                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                                    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+                                    'Accept-Language': 'ko-KR,ko;q=0.9',
+                                    'Referer': referer
+                                },
+                                mode: 'cors'
+                            });
+                            
+                            if (response.ok) {
+                                const arrayBuffer = await response.arrayBuffer();
+                                
                                 try {
-                                    const decoder = new TextDecoder('utf-8');
+                                    const decoder = new TextDecoder('euc-kr');
                                     html = decoder.decode(arrayBuffer);
-                                    log(`✅ 프록시 성공: ${proxy || '직접 접근'} (UTF-8 디코딩)`, 'success');
-                                } catch (e2) {
-                                    // 최후의 수단
-                                    const decoder = new TextDecoder('iso-8859-1');
-                                    html = decoder.decode(arrayBuffer);
-                                    log(`⚠️ 프록시 성공: ${proxy || '직접 접근'} (Latin1 디코딩, 인코딩 문제 가능)`, 'warning');
+                                    log(`✅ 프록시 성공: ${proxy || '직접 접근'} (EUC-KR 디코딩)`, 'success');
+                                } catch (e) {
+                                    try {
+                                        const decoder = new TextDecoder('utf-8');
+                                        html = decoder.decode(arrayBuffer);
+                                        log(`✅ 프록시 성공: ${proxy || '직접 접근'} (UTF-8 디코딩)`, 'success');
+                                    } catch (e2) {
+                                        const decoder = new TextDecoder('iso-8859-1');
+                                        html = decoder.decode(arrayBuffer);
+                                        log(`⚠️ 프록시 성공: ${proxy || '직접 접근'} (Latin1 디코딩)`, 'warning');
+                                    }
+                                }
+                                
+                                if (html && html.length > 1000) {
+                                    log(`✅ HTML 수신 성공: ${html.length}자`, 'success');
+                                    break;
+                                } else {
+                                    html = null;
                                 }
                             }
-                            
-                            if (html && html.length > 1000) {
-                                log(`✅ HTML 수신 성공: ${html.length}자`, 'success');
-                                break;
-                            } else {
-                                log(`⚠️ HTML이 너무 짧음: ${html ? html.length : 0}자`, 'warning');
-                                html = null;
-                            }
-                        } else {
-                            log(`⚠️ HTTP 오류: ${response.status} ${response.statusText}`, 'warning');
-                            lastError = `HTTP ${response.status}`;
+                        } catch (err) {
+                            lastError = err.message;
+                            continue;
                         }
-                    } catch (err) {
-                        lastError = err.message;
-                        log(`⚠️ 프록시 실패: ${proxy || '직접 접근'} - ${err.message}`, 'warning');
-                        continue;
                     }
+                    
+                    return html;
                 }
+                
+                // 1단계: 순위 뉴스 크롤링
+                log(`📡 네이트 뉴스 크롤링 시도: ${rankUrl}`, 'info');
+                let html = await fetchHtml(rankUrl);
                 
                 if (!html) {
-                    throw new Error('모든 크롤링 방법이 실패했습니다. CORS 정책으로 인해 브라우저에서 직접 크롤링이 제한될 수 있습니다.');
+                    throw new Error('순위 뉴스 크롤링 실패: 모든 크롤링 방법이 실패했습니다.');
                 }
                 
-                // HTML 파싱 (인코딩은 이미 위에서 처리됨)
+                // HTML 파싱
                 const parser = new DOMParser();
-                const doc = parser.parseFromString(html, 'text/html');
+                let doc = parser.parseFromString(html, 'text/html');
                 
                 // 제외할 키워드
                 const excludeKeywords = [
@@ -2323,6 +2320,324 @@ ${HARDCODED_PROMPT}
                         newsList.push({ rank, title, link });
                     }
                 });
+                
+                // card-box 내 card 요소 크롤링 추가
+                log(`🔍 card-box 요소 검색 중...`, 'debug');
+                
+                // 다양한 선택자로 card-box 찾기
+                let cardBox = doc.querySelector('.card-box');
+                if (!cardBox) {
+                    cardBox = doc.querySelector('div.card-box');
+                }
+                if (!cardBox) {
+                    cardBox = doc.querySelector('[class*="card-box"]');
+                }
+                if (!cardBox) {
+                    cardBox = doc.querySelector('[class*="cardBox"]');
+                }
+                
+                if (cardBox) {
+                    log(`✅ card-box 발견!`, 'success');
+                    // article.card 또는 article[class*="card"] 선택
+                    let cardArticles = cardBox.querySelectorAll('article.card, article[class*="card"]');
+                    
+                    // article.card가 없으면 모든 article 태그 찾기
+                    if (cardArticles.length === 0) {
+                        cardArticles = cardBox.querySelectorAll('article');
+                        log(`📰 article.card 없음, 모든 article 태그 검색: ${cardArticles.length}개`, 'debug');
+                    }
+                    
+                    log(`📰 카드 기사 발견: ${cardArticles.length}개`, 'info');
+                    
+                    let addedCount = 0;
+                    cardArticles.forEach((article, index) => {
+                        const linkEl = article.querySelector('a');
+                        const titleEl = article.querySelector('h3');
+                        
+                        // h3가 없으면 다른 제목 태그 시도
+                        let title = '';
+                        if (titleEl) {
+                            title = titleEl.textContent.trim();
+                        } else {
+                            const altTitleEl = article.querySelector('h2, h1, .title, [class*="title"]');
+                            if (altTitleEl) {
+                                title = altTitleEl.textContent.trim();
+                            }
+                        }
+                        
+                        if (linkEl && title) {
+                            let link = linkEl.getAttribute('href') || '';
+                            
+                            if (!link) {
+                                log(`  ⚠ 링크 없음 (카드 ${index + 1}): ${title.substring(0, 30)}...`, 'debug');
+                                return;
+                            }
+                            
+                            // 제외 키워드 체크
+                            const titleLower = title.toLowerCase();
+                            const shouldExclude = excludeKeywords.some(kw => titleLower.includes(kw.toLowerCase()));
+                            if (shouldExclude) {
+                                log(`  ⚠ 제외됨 (카드): ${title.substring(0, 40)}...`, 'debug');
+                                return;
+                            }
+                            
+                            // 상대 경로를 절대 경로로 변환
+                            if (link.startsWith('//')) {
+                                link = 'https:' + link;
+                            } else if (link.startsWith('/')) {
+                                link = 'https://view.nate.com' + link;
+                            } else if (!link.startsWith('http')) {
+                                link = 'https://view.nate.com/' + link;
+                            }
+                            
+                            // 기존 뉴스와 중복 체크 (제목 기준)
+                            const isDuplicate = newsList.some(item => item.title === title);
+                            if (!isDuplicate) {
+                                // rank는 기존 뉴스 개수 + 1부터 시작
+                                const rank = newsList.length + 1;
+                                newsList.push({ rank, title, link });
+                                addedCount++;
+                                log(`  ✓ 카드 뉴스 추가 [${rank}]: ${title.substring(0, 40)}...`, 'debug');
+                            } else {
+                                log(`  ⚠ 중복 제외 (카드): ${title.substring(0, 40)}...`, 'debug');
+                            }
+                        } else {
+                            if (!linkEl) {
+                                log(`  ⚠ 링크 요소 없음 (카드 ${index + 1})`, 'debug');
+                            }
+                            if (!title) {
+                                log(`  ⚠ 제목 요소 없음 (카드 ${index + 1})`, 'debug');
+                            }
+                        }
+                    });
+                    
+                    if (addedCount > 0) {
+                        log(`✅ 카드 뉴스 ${addedCount}개 추가 완료!`, 'success');
+                    }
+                } else {
+                    log(`⚠️ card-box 요소를 찾을 수 없습니다.`, 'warning');
+                    log(`🔍 대체 방법으로 article 태그 직접 검색 중...`, 'debug');
+                    
+                    // card-box 없이도 article 태그 직접 찾기
+                    const allArticles = doc.querySelectorAll('article.card, article[class*="card"]');
+                    if (allArticles.length === 0) {
+                        // 모든 article 태그 찾기
+                        const allArticles2 = doc.querySelectorAll('article');
+                        log(`📰 전체 article 태그 발견: ${allArticles2.length}개`, 'info');
+                        
+                        let addedCount = 0;
+                        allArticles2.forEach((article, index) => {
+                            const linkEl = article.querySelector('a');
+                            const titleEl = article.querySelector('h3');
+                            
+                            let title = '';
+                            if (titleEl) {
+                                title = titleEl.textContent.trim();
+                            } else {
+                                const altTitleEl = article.querySelector('h2, h1, .title, [class*="title"]');
+                                if (altTitleEl) {
+                                    title = altTitleEl.textContent.trim();
+                                }
+                            }
+                            
+                            if (linkEl && title) {
+                                let link = linkEl.getAttribute('href') || '';
+                                
+                                // view.nate.com 링크만 처리 (연예 뉴스)
+                                if (link.includes('view.nate.com/enter') || link.includes('/enter/view/')) {
+                                    if (link.startsWith('//')) {
+                                        link = 'https:' + link;
+                                    } else if (link.startsWith('/')) {
+                                        link = 'https://view.nate.com' + link;
+                                    } else if (!link.startsWith('http')) {
+                                        link = 'https://view.nate.com/' + link;
+                                    }
+                                    
+                                    const titleLower = title.toLowerCase();
+                                    const shouldExclude = excludeKeywords.some(kw => titleLower.includes(kw.toLowerCase()));
+                                    if (!shouldExclude) {
+                                        const isDuplicate = newsList.some(item => item.title === title);
+                                        if (!isDuplicate) {
+                                            const rank = newsList.length + 1;
+                                            newsList.push({ rank, title, link });
+                                            addedCount++;
+                                            log(`  ✓ article 뉴스 추가 [${rank}]: ${title.substring(0, 40)}...`, 'debug');
+                                        }
+                                    }
+                                }
+                            }
+                        });
+                        
+                        if (addedCount > 0) {
+                            log(`✅ article 뉴스 ${addedCount}개 추가 완료!`, 'success');
+                        }
+                    } else {
+                        log(`📰 card 클래스 article 발견: ${allArticles.length}개`, 'info');
+                        let addedCount = 0;
+                        allArticles.forEach((article, index) => {
+                            const linkEl = article.querySelector('a');
+                            const titleEl = article.querySelector('h3');
+                            
+                            if (linkEl && titleEl) {
+                                const title = titleEl.textContent.trim();
+                                let link = linkEl.getAttribute('href') || '';
+                                
+                                if (link.startsWith('//')) {
+                                    link = 'https:' + link;
+                                } else if (link.startsWith('/')) {
+                                    link = 'https://view.nate.com' + link;
+                                } else if (!link.startsWith('http')) {
+                                    link = 'https://view.nate.com/' + link;
+                                }
+                                
+                                const titleLower = title.toLowerCase();
+                                const shouldExclude = excludeKeywords.some(kw => titleLower.includes(kw.toLowerCase()));
+                                if (!shouldExclude) {
+                                    const isDuplicate = newsList.some(item => item.title === title);
+                                    if (!isDuplicate) {
+                                        const rank = newsList.length + 1;
+                                        newsList.push({ rank, title, link });
+                                        addedCount++;
+                                        log(`  ✓ article 뉴스 추가 [${rank}]: ${title.substring(0, 40)}...`, 'debug');
+                                    }
+                                }
+                            }
+                        });
+                        
+                        if (addedCount > 0) {
+                            log(`✅ article 뉴스 ${addedCount}개 추가 완료!`, 'success');
+                        }
+                    }
+                }
+                
+                // 2단계: 카드 뉴스 크롤링 (m.view.nate.com/enter/)
+                log(`📡 카드 뉴스 크롤링 시도: ${cardUrl}`, 'info');
+                try {
+                    const cardHtml = await fetchHtml(cardUrl, 'https://m.view.nate.com/');
+                    if (cardHtml) {
+                        const cardDoc = parser.parseFromString(cardHtml, 'text/html');
+                        log(`✅ 카드 페이지 HTML 수신 성공: ${cardHtml.length}자`, 'success');
+                        
+                        // 카드 뉴스 추출 (다양한 선택자 시도)
+                        let cardArticles = cardDoc.querySelectorAll('article.card, article[class*="card"]');
+                        
+                        // card-box 내부 article 찾기
+                        const cardBox = cardDoc.querySelector('.card-box, [class*="card-box"], [class*="cardBox"]');
+                        if (cardBox) {
+                            const boxArticles = cardBox.querySelectorAll('article');
+                            if (boxArticles.length > 0) {
+                                cardArticles = boxArticles;
+                                log(`✅ card-box 내 article 발견: ${boxArticles.length}개`, 'success');
+                            }
+                        }
+                        
+                        // article이 없으면 다른 구조 시도
+                        if (cardArticles.length === 0) {
+                            cardArticles = cardDoc.querySelectorAll('article');
+                            log(`📰 전체 article 태그 검색: ${cardArticles.length}개`, 'info');
+                        }
+                        
+                        // 링크와 제목이 있는 요소 찾기
+                        const linkElements = cardDoc.querySelectorAll('a[href*="/enter/view/"], a[href*="view.nate.com/enter"]');
+                        log(`🔗 연예 뉴스 링크 발견: ${linkElements.length}개`, 'info');
+                        
+                        let cardAddedCount = 0;
+                        
+                        // article 기반 추출
+                        cardArticles.forEach((article, index) => {
+                            const linkEl = article.querySelector('a');
+                            const titleEl = article.querySelector('h3, h2, h1, .title, [class*="title"]');
+                            
+                            if (linkEl && titleEl) {
+                                const title = titleEl.textContent.trim();
+                                let link = linkEl.getAttribute('href') || '';
+                                
+                                if (title && link && (link.includes('/enter/view/') || link.includes('view.nate.com/enter'))) {
+                                    if (link.startsWith('//')) {
+                                        link = 'https:' + link;
+                                    } else if (link.startsWith('/')) {
+                                        link = 'https://view.nate.com' + link;
+                                    } else if (!link.startsWith('http')) {
+                                        link = 'https://view.nate.com/' + link;
+                                    }
+                                    
+                                    const titleLower = title.toLowerCase();
+                                    const shouldExclude = excludeKeywords.some(kw => titleLower.includes(kw.toLowerCase()));
+                                    if (!shouldExclude) {
+                                        const isDuplicate = newsList.some(item => item.title === title);
+                                        if (!isDuplicate) {
+                                            const rank = newsList.length + 1;
+                                            newsList.push({ rank, title, link });
+                                            cardAddedCount++;
+                                            log(`  ✓ 카드 뉴스 추가 [${rank}]: ${title.substring(0, 40)}...`, 'debug');
+                                        }
+                                    }
+                                }
+                            }
+                        });
+                        
+                        // 링크 기반 추출 (article이 없는 경우)
+                        if (cardAddedCount === 0 && linkElements.length > 0) {
+                            linkElements.forEach((linkEl, index) => {
+                                const link = linkEl.getAttribute('href') || '';
+                                if (!link.includes('/enter/view/') && !link.includes('view.nate.com/enter')) return;
+                                
+                                // 제목 찾기
+                                let title = '';
+                                const titleEl = linkEl.querySelector('h3, h2, h1, .title, [class*="title"]');
+                                if (titleEl) {
+                                    title = titleEl.textContent.trim();
+                                } else {
+                                    // 부모 요소에서 제목 찾기
+                                    const parent = linkEl.closest('article, div, li');
+                                    if (parent) {
+                                        const parentTitle = parent.querySelector('h3, h2, h1, .title, [class*="title"]');
+                                        if (parentTitle) {
+                                            title = parentTitle.textContent.trim();
+                                        } else {
+                                            title = linkEl.textContent.trim();
+                                        }
+                                    } else {
+                                        title = linkEl.textContent.trim();
+                                    }
+                                }
+                                
+                                if (title && title.length > 5) {
+                                    let fullLink = link;
+                                    if (link.startsWith('//')) {
+                                        fullLink = 'https:' + link;
+                                    } else if (link.startsWith('/')) {
+                                        fullLink = 'https://view.nate.com' + link;
+                                    } else if (!link.startsWith('http')) {
+                                        fullLink = 'https://view.nate.com/' + link;
+                                    }
+                                    
+                                    const titleLower = title.toLowerCase();
+                                    const shouldExclude = excludeKeywords.some(kw => titleLower.includes(kw.toLowerCase()));
+                                    if (!shouldExclude) {
+                                        const isDuplicate = newsList.some(item => item.title === title);
+                                        if (!isDuplicate) {
+                                            const rank = newsList.length + 1;
+                                            newsList.push({ rank, title, link: fullLink });
+                                            cardAddedCount++;
+                                            log(`  ✓ 링크 기반 카드 뉴스 추가 [${rank}]: ${title.substring(0, 40)}...`, 'debug');
+                                        }
+                                    }
+                                }
+                            });
+                        }
+                        
+                        if (cardAddedCount > 0) {
+                            log(`✅ 카드 뉴스 ${cardAddedCount}개 추가 완료!`, 'success');
+                        } else {
+                            log(`⚠️ 카드 뉴스를 찾을 수 없습니다.`, 'warning');
+                        }
+                    } else {
+                        log(`⚠️ 카드 뉴스 페이지 크롤링 실패`, 'warning');
+                    }
+                } catch (err) {
+                    log(`⚠️ 카드 뉴스 크롤링 오류: ${err.message}`, 'warning');
+                }
                 
                 // 순위별로 정렬
                 newsList.sort((a, b) => a.rank - b.rank);
@@ -2500,10 +2815,8 @@ ${HARDCODED_PROMPT}
         log('💡 CORS 오류가 발생하면 브라우저 확장 프로그램을 사용하세요', 'info');
         log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━', 'info');
         
-        // 페이지 로드 시 저장된 API 키 제거 (보안상 이유)
-        localStorage.removeItem('gemini_api_key');
-        apiKeyInput.value = '';
-        log('🔒 보안: 저장된 API 키를 초기화했습니다. 본인의 API 키를 입력해주세요.', 'info');
+        // 페이지 로드 시 저장된 API 키 자동 로드
+        autoLoadApiKey();
         
         // 페이지 로드 시 자동으로 크롤링 시작
         setTimeout(() => {
